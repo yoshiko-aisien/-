@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>身支度チェッカー</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fff;padding:1rem}
+.mode-tabs{display:flex;gap:8px;margin-bottom:1.25rem}
+.mtab{flex:1;padding:10px 8px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:15px;font-weight:500;color:#888;text-align:center}
+.mtab.on{background:#FFF3E0;color:#E65100;border-color:#FFB74D}
+.timer-wrap{display:flex;flex-direction:column;align-items:center;margin-bottom:1.25rem}
+.ring{position:relative;width:160px;height:160px;margin-bottom:.75rem}
+.ring svg{transform:rotate(-90deg)}
+.t-bg{fill:none;stroke:#eee;stroke-width:12}
+.t-arc{fill:none;stroke-width:12;stroke-linecap:round;transition:stroke-dashoffset 1s linear,stroke .3s}
+.t-inner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}
+.t-time{font-size:30px;font-weight:500;color:#222;line-height:1}
+.t-sub{font-size:11px;color:#999;margin-top:3px}
+.time-picks{display:flex;gap:6px;margin-bottom:.75rem;flex-wrap:wrap;justify-content:center}
+.tpick{padding:5px 12px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:14px;color:#888}
+.tpick.on{background:#FFF3E0;color:#E65100;border-color:#FFB74D}
+.ctrls{display:flex;gap:8px}
+.cbtn{padding:10px 20px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;font-size:15px;font-weight:500;color:#333}
+.cbtn.prim{background:#FFF3E0;color:#E65100;border-color:#FFB74D}
+.cl-head{font-size:13px;color:#999;margin-bottom:.5rem}
+.pbar-wrap{height:6px;background:#eee;border-radius:3px;margin-bottom:.75rem;overflow:hidden}
+.pbar{height:100%;border-radius:3px;background:#1D9E75;transition:width .3s}
+.citem{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f0f0f0;cursor:pointer;user-select:none}
+.citem:last-child{border-bottom:none}
+.cbox{width:26px;height:26px;border-radius:50%;border:2px solid #ddd;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px}
+.citem.done .cbox{background:#1D9E75;border-color:#1D9E75;color:#fff}
+.cicon{font-size:18px;flex-shrink:0}
+.clabel{font-size:16px;color:#222}
+.citem.done .clabel{color:#bbb;text-decoration:line-through}
+.done-msg{text-align:center;padding:.75rem 1rem;background:#E8F5E9;border-radius:12px;border:1px solid #A5D6A7;margin-top:1rem;display:none}
+.done-msg.show{display:block}
+.done-msg p{font-size:17px;font-weight:500;color:#2E7D32}
+</style>
+</head>
+<body>
+
+<div class="mode-tabs">
+  <button class="mtab on" onclick="setMode('out')">🌳 お出かけ</button>
+  <button class="mtab" onclick="setMode('school')">🏫 学校</button>
+</div>
+
+<div class="timer-wrap">
+  <div class="ring">
+    <svg width="160" height="160" viewBox="0 0 160 160">
+      <circle class="t-bg" cx="80" cy="80" r="68"/>
+      <circle class="t-arc" id="arc" cx="80" cy="80" r="68" stroke="#D85A30"
+        stroke-dasharray="427.26" stroke-dashoffset="0"/>
+    </svg>
+    <div class="t-inner">
+      <div class="t-time" id="disp">10:00</div>
+      <div class="t-sub">のこり時間</div>
+    </div>
+  </div>
+
+  <div class="time-picks">
+    <button class="tpick" onclick="setMins(5)">5分</button>
+    <button class="tpick on" onclick="setMins(10)">10分</button>
+    <button class="tpick" onclick="setMins(15)">15分</button>
+    <button class="tpick" onclick="setMins(20)">20分</button>
+    <button class="tpick" onclick="setMins(30)">30分</button>
+  </div>
+
+  <div class="ctrls">
+    <button class="cbtn prim" id="startBtn" onclick="toggle()">▶ スタート</button>
+    <button class="cbtn" onclick="reset()">↺ リセット</button>
+  </div>
+</div>
+
+<div class="cl-head">やること：<span id="dn">0</span>/<span id="tot">0</span>おわった</div>
+<div class="pbar-wrap"><div class="pbar" id="pb" style="width:0%"></div></div>
+<div id="list"></div>
+<div class="done-msg" id="donebox">
+  <p>ぜんぶできた！すごい！🎉</p>
+</div>
+
+<script>
+const lists={
+  out:[
+    {e:'🚽',t:'トイレにいく'},
+    {e:'👕',t:'きがえる'},
+    {e:'💇',t:'かみのけをととのえる'},
+    {e:'🧴',t:'ひやけどめをぬる'},
+    {e:'👟',t:'くつをはく'},
+    {e:'🧢',t:'ぼうしをかぶる'},
+    {e:'🤧',t:'ハンカチをもつ'},
+    {e:'💧',t:'すいとうをもつ'},
+    {e:'👜',t:'かばんをもつ'},
+  ],
+  school:[
+    {e:'😊',t:'おきる'},
+    {e:'🍚',t:'ごはんをたべる'},
+    {e:'🦷',t:'はをみがく'},
+    {e:'💇',t:'かみのけをととのえる'},
+    {e:'🤧',t:'ハンカチをもつ'},
+    {e:'🎒',t:'ランドセルをかくにん'},
+    {e:'🧦',t:'くつしたをはく'},
+    {e:'🚽',t:'トイレにいく'},
+  ]
+};
+let mode='out',chk={},tot=600,rem=600,on=false,iv=null;
+const C=2*Math.PI*68;
+
+function setMode(m){
+  mode=m;chk={};
+  document.querySelectorAll('.mtab').forEach((b,i)=>b.classList.toggle('on',(i===0&&m==='out')||(i===1&&m==='school')));
+  render();document.getElementById('donebox').classList.remove('show');
+}
+function setMins(n){
+  reset();tot=n*60;rem=n*60;updDisp();
+  document.querySelectorAll('.tpick').forEach(b=>b.classList.toggle('on',b.textContent===n+'分'));
+}
+function toggle(){
+  if(on){clearInterval(iv);on=false;document.getElementById('startBtn').textContent='▶ スタート';}
+  else{
+    if(rem<=0)return;
+    on=true;document.getElementById('startBtn').textContent='⏸ とめる';
+    iv=setInterval(()=>{rem--;updDisp();if(rem<=0){clearInterval(iv);on=false;document.getElementById('startBtn').textContent='▶ スタート';}},1000);
+  }
+}
+function reset(){clearInterval(iv);on=false;rem=tot;document.getElementById('startBtn').textContent='▶ スタート';document.getElementById('arc').style.stroke='#D85A30';updDisp();}
+function updDisp(){
+  const m=Math.floor(rem/60),s=rem%60;
+  document.getElementById('disp').textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  const r=rem/tot,off=C*(1-r);
+  const arc=document.getElementById('arc');
+  arc.style.strokeDashoffset=off;
+  arc.style.stroke=rem<=60&&rem>0?'#E24B4A':'#D85A30';
+}
+function render(){
+  const items=lists[mode],el=document.getElementById('list');
+  el.innerHTML='';
+  items.forEach((item,i)=>{
+    const d=document.createElement('div');
+    d.className='citem'+(chk[i]?' done':'');
+    d.onclick=()=>{chk[i]=!chk[i];render();};
+    d.innerHTML=`<div class="cbox">${chk[i]?'✓':''}</div><span class="cicon">${item.e}</span><span class="clabel">${item.t}</span>`;
+    el.appendChild(d);
+  });
+  updProg();
+}
+function updProg(){
+  const items=lists[mode],total=items.length,done=Object.values(chk).filter(Boolean).length;
+  document.getElementById('dn').textContent=done;
+  document.getElementById('tot').textContent=total;
+  document.getElementById('pb').style.width=(done/total*100)+'%';
+  document.getElementById('donebox').classList.toggle('show',done===total&&total>0);
+}
+setMode('out');updDisp();
+</script>
+</body>
+</html>
